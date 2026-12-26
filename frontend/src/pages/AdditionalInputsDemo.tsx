@@ -72,7 +72,10 @@ export default function AdditionalInputsDemo() {
   );
 
   return (
-    <div className="preview-form">
+    <div
+      className="preview-form"
+      style={{ height: "100vh", overflowY: "auto" }}
+    >
       <div
         className="additional-inputs-demo"
         style={{
@@ -80,8 +83,6 @@ export default function AdditionalInputsDemo() {
           display: "grid",
           gap: 16,
           gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
-          overflowY: "auto",
-          maxHeight: "100%",
         }}
       >
         <section style={{ ...card, gridColumn: "1 / -1" }}>
