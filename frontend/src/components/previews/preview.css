@@ -1,0 +1,11 @@
+/* Scoped to the Additional Inputs previews. The doubled class raises specificity so these rules win
+   over the shared dropdown style without editing it. */
+.preview-form.preview-form select {
+  background-repeat: no-repeat;          /* stop the arrow tiling across the field */
+  background-position: right 8px center;
+  background-size: 18px 18px;
+  padding-right: 34px;                    /* keep the text clear of the arrow */
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+}
