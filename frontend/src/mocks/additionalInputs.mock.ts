@@ -8,12 +8,9 @@
  */
 export const MOCK = {
   typicalSection: {
-    span: 20,
-    carriagewayWidth: 17,
-    girders: 8,
-    deckThicknessMm: 250,
-    footpath: "None",
-    includeMedian: "No",
+    span: 20, carriagewayWidth: 17, girders: 10, deckThicknessMm: 250,
+    footpath: "None", includeMedian: "No",
+    footpathWidth: 1.5, footpathThicknessMm: 100,
   },
   girder: {
     id: "G1M1",

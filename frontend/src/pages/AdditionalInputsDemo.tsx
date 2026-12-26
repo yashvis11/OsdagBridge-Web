@@ -8,6 +8,8 @@ import SectionPreview, {
 import CrossBracingPreview from "../components/previews/CrossBracingPreview";
 
 import type { BracingArrangement } from "../cad/preview/crossBracing";
+import { typicalSectionInputs } from "../cad/preview/adapter";
+import TypicalSectionPanel from "../components/previews/TypicalSectionPanel";
 import "../components/previews/preview.css"; 
 
 const card: CSSProperties = {
@@ -82,6 +84,10 @@ export default function AdditionalInputsDemo() {
           maxHeight: "100%",
         }}
       >
+        <section style={{ ...card, gridColumn: "1 / -1" }}>
+          <h4>Typical Section Details</h4>
+          <TypicalSectionPanel basic={typicalSectionInputs()} />
+        </section>
         {/* Overall bracing arrangement */}
         <section
           style={{
