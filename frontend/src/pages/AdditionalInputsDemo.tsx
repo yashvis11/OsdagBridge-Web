@@ -11,6 +11,8 @@ import type { BracingArrangement } from "../cad/preview/crossBracing";
 import { typicalSectionInputs } from "../cad/preview/adapter";
 import TypicalSectionPanel from "../components/previews/TypicalSectionPanel";
 import "../components/previews/preview.css"; 
+import { girderDetailsInputs } from "../cad/preview/adapter";
+import GirderDetailsPanel from "../components/previews/GirderDetailsPanel";
 
 const card: CSSProperties = {
   border: "1px solid var(--border-color)",
@@ -85,6 +87,10 @@ export default function AdditionalInputsDemo() {
           gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))",
         }}
       >
+        <section style={{ ...card, gridColumn: "1 / -1" }}>
+          <h4>Girder Details</h4>
+          <GirderDetailsPanel data={girderDetailsInputs()} />
+        </section>
         <section style={{ ...card, gridColumn: "1 / -1" }}>
           <h4>Typical Section Details</h4>
           <TypicalSectionPanel basic={typicalSectionInputs()} />

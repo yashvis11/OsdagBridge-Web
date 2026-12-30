@@ -35,8 +35,15 @@ import {
 import { CAD, W, HOVER, CROSS_DIM } from "./style";
 
 export interface CrossSectionModel extends CadModel, DeckLayout {
-  deckT: number; footpathT: number; girderDepth: number; barrierH: number;
-  flangeW: number; flangeT: number; webT: number;
+  deckT: number;
+  footpathT: number;
+  girderDepth: number;
+  barrierH: number;
+  flangeW: number;
+  flangeT: number;
+  webT: number;
+  highlightGirder: number; // index of the girder drawn green, -1 for none
+  showDimensions: boolean;
 }
 
 // Desktop CAD defaults
@@ -47,6 +54,7 @@ const WEB_T    = 0.015 * 3.75;
 const STIFF_W  = 0.312;
 const STIFF_CHAMFER = Math.min(STIFF_W, 0.022 * 3.0) * 1.3;
 const RAIL_H = 1.1;                 // RailingGeometry height 1100 mm
+const SELECTED = "rgb(144,175,19)";   // desktop QColor(144, 175, 19): the selected girder in the Additional Inputs previews
 
 //computes the cross secton
 export function buildCrossSection(p: FormValues): CrossSectionModel {
@@ -81,6 +89,8 @@ export function buildCrossSection(p: FormValues): CrossSectionModel {
       b: 85,
     },
     minScale: 40, // px per metre
+    highlightGirder: typeof p.highlightGirder === "number" ? p.highlightGirder : -1,
+    showDimensions: p.showDimensions !== false,
   };
 }
 
@@ -320,51 +330,54 @@ export function drawCrossSection(
     ? lighten(CAD.girder, HOVER.girderLighten)
     : CAD.girder;
 
-  m.girderX.forEach((gx) => {
-    ctx.strokeStyle = CAD.ink;
-    ctx.lineWidth = W.girderEdge;
-    rect(gx - bfBot / 2, -m.girderDepth + tfBot, bfBot, tfBot, girderFill);
-    rect(gx - tw / 2, -tfTop, tw, webH, girderFill);
-    rect(gx - bfTop / 2, 0, bfTop, tfTop, girderFill);
+    m.girderX.forEach((gx, gi) => {
+      const sel = gi === m.highlightGirder;
+      const fill = sel ? SELECTED : girderFill;
+      const stiff = sel ? SELECTED : CAD.stiffener;
+      ctx.strokeStyle = CAD.ink;
+      ctx.lineWidth = W.girderEdge;
+      rect(gx - bfBot / 2, -m.girderDepth + tfBot, bfBot, tfBot, fill); 
+      rect(gx - tw / 2, -tfTop, tw, webH, fill);
+      rect(gx - bfTop / 2, 0, bfTop, tfTop, fill);
 
-    ctx.lineWidth = W.stiffenerEdge;
-    const c = STIFF_CHAMFER;
-    const lx1 = gx - tw / 2 - STIFF_W,
-      rx1 = gx - tw / 2;
-    poly(
-      [
-        [lx1, sT],
-        [rx1 - c, sT],
-        [rx1, sT - c],
-        [rx1, sB + c],
-        [rx1 - c, sB],
-        [lx1, sB],
-      ],
-      CAD.stiffener,
-    );
-    const lx2 = gx + tw / 2,
-      rx2 = lx2 + STIFF_W;
-    poly(
-      [
-        [lx2 + c, sT],
-        [rx2, sT],
-        [rx2, sB],
-        [lx2 + c, sB],
-        [lx2, sB + c],
-        [lx2, sT - c],
-      ],
-      CAD.stiffener,
-    );
+      ctx.lineWidth = W.stiffenerEdge;
+      const c = STIFF_CHAMFER;
+      const lx1 = gx - tw / 2 - STIFF_W,
+        rx1 = gx - tw / 2;
+      poly(
+        [
+          [lx1, sT],
+          [rx1 - c, sT],
+          [rx1, sT - c],
+          [rx1, sB + c],
+          [rx1 - c, sB],
+          [lx1, sB],
+        ],
+        stiff,
+      );
+      const lx2 = gx + tw / 2,
+        rx2 = lx2 + STIFF_W;
+      poly(
+        [
+          [lx2 + c, sT],
+          [rx2, sT],
+          [rx2, sB],
+          [lx2 + c, sB],
+          [lx2, sB + c],
+          [lx2, sT - c],
+        ],
+        stiff,
+      );
 
-    zones.push({
-      id: "girder",
-      label: "Girder",
-      shape: rectShape(X(gx - bfTop / 2), Y(0), bfTop * S, m.girderDepth * S),
-      anchor: [X(gx), Y(-m.girderDepth / 2)],
-      dx: 55,
-      dy: 38,
+      zones.push({
+        id: "girder",
+        label: "Girder",
+        shape: rectShape(X(gx - bfTop / 2), Y(0), bfTop * S, m.girderDepth * S),
+        anchor: [X(gx), Y(-m.girderDepth / 2)],
+        dx: 55,
+        dy: 38,
+      });
     });
-  });
 
   // 5. X-bracing bands
   for (let i = 0; i < m.girderX.length - 1; i++) {
@@ -376,36 +389,37 @@ export function drawCrossSection(
     band(a, bot, b, top);
   }
 
-  // 6. dimensions
-  const topY = Y(m.deckT + m.barrierH) - 24;
-  const deckTopY = Y(m.deckT);
-  const fpTopY = Y(m.footpathT);
-  const gBottom = Y(-m.girderDepth);
+  if (m.showDimensions) {
+    // 6. dimensions
+    const topY = Y(m.deckT + m.barrierH) - 24;
+    const deckTopY = Y(m.deckT);
+    const fpTopY = Y(m.footpathT);
+    const gBottom = Y(-m.girderDepth);
 
-  dimH(
-    ctx,
-    X(m.cw1[0]),
-    X(m.cw1[1]),
-    topY,
-    lbl("Carriageway Width", m.hasCarriageway, `${fmt(m.carriagewayW, 2)} m`),
-    false,
-    deckTopY,
-  );
-  if (m.cw2) {
     dimH(
       ctx,
-      X(m.cw2[0]),
-      X(m.cw2[1]),
+      X(m.cw1[0]),
+      X(m.cw1[1]),
       topY,
-      lbl(
-        "Carriageway Width",
-        m.hasCarriageway,
-        `${fmt(m.carriagewayW, 2)} m)`,
-      ),
+      lbl("Carriageway Width", m.hasCarriageway, `${fmt(m.carriagewayW, 2)} m`),
       false,
       deckTopY,
     );
-  }
+    if (m.cw2) {
+      dimH(
+        ctx,
+        X(m.cw2[0]),
+        X(m.cw2[1]),
+        topY,
+        lbl(
+          "Carriageway Width",
+          m.hasCarriageway,
+          `${fmt(m.carriagewayW, 2)} m)`,
+        ),
+        false,
+        deckTopY,
+      );
+    }
     if (m.hasMedian) {
       dimH(
         ctx,
@@ -417,90 +431,97 @@ export function drawCrossSection(
         deckTopY,
       );
     }
-  if (m.fpLeft) {
-    dimH(
-      ctx,
-      X(m.railW),
-      X(m.leftBarrierX),
-      topY,
-      `Footpath Width = ${fmt(m.footpathW, 2)} m`,
-      false,
-      fpTopY,
-    );
-  }
-  if (m.fpRight) {
-    dimH(
-      ctx,
-      X(m.rightBarrierX + m.barrierW),
-      X(m.overall - m.railW),
-      topY,
-      `Footpath Width = ${fmt(m.footpathW, 2)} m`,
-      false,
-      fpTopY,
-    );
-  }
-  // footpath thickness: small vertical dimension just outside the left edge of the bridge
-  if (m.fpLeft) {
-    dimV(
-      ctx,
-      X(0) - 10,
-      Y(m.footpathT),
-      Y(0),
-      `Footpath\nThickness = ${Math.round(m.footpathT * 1000)} mm`,
-      CROSS_DIM,
-      "left",
-    );
-  }
+    if (m.fpLeft) {
+      dimH(
+        ctx,
+        X(m.railW),
+        X(m.leftBarrierX),
+        topY,
+        `Footpath Width = ${fmt(m.footpathW, 2)} m`,
+        false,
+        fpTopY,
+      );
+    }
+    if (m.fpRight) {
+      dimH(
+        ctx,
+        X(m.rightBarrierX + m.barrierW),
+        X(m.overall - m.railW),
+        topY,
+        `Footpath Width = ${fmt(m.footpathW, 2)} m`,
+        false,
+        fpTopY,
+      );
+    }
+    // footpath thickness: small vertical dimension just outside the left edge of the bridge
+    if (m.fpLeft) {
+      dimV(
+        ctx,
+        X(0) - 10,
+        Y(m.footpathT),
+        Y(0),
+        `Footpath\nThickness = ${Math.round(m.footpathT * 1000)} mm`,
+        CROSS_DIM,
+        "left",
+      );
+    }
 
-  dimH(
-    ctx,
-    X(0),
-    X(m.girderX[0]),
-    gBottom + 28,
-    lbl("Overhang", m.hasCarriageway, `${fmt(m.labelOverhang, 2)} m`),
-    true,
-    gBottom,
-  );
-  if (m.n > 2) {
     dimH(
       ctx,
-      X(m.girderX[1]),
-      X(m.girderX[2]),
-      gBottom + 28,
-      lbl("Girder Spacing", m.hasCarriageway, `${fmt(m.labelSpacing, 2)} m`),
-      true,
-      gBottom,
-    );
-  } else if (m.n === 2) {
-    dimH(
-      ctx,
+      X(0),
       X(m.girderX[0]),
-      X(m.girderX[1]),
       gBottom + 28,
-      lbl("Girder Spacing", m.hasCarriageway, `${fmt(m.labelSpacing, 2)} m`),
+      lbl("Overhang", m.hasCarriageway, `${fmt(m.labelOverhang, 2)} m`),
       true,
       gBottom,
     );
-  }
-  dimH(
-    ctx,
-    X(0),
-    X(m.overall),
-    gBottom + 66,
-    lbl("Overall Bridge Width", m.hasCarriageway, `${fmt(m.overall, 2)} m`),
-    true,
-    gBottom,
-  );
+    if (m.n > 2) {
+      dimH(
+        ctx,
+        X(m.girderX[1]),
+        X(m.girderX[2]),
+        gBottom + 28,
+        lbl("Girder Spacing", m.hasCarriageway, `${fmt(m.labelSpacing, 2)} m`),
+        true,
+        gBottom,
+      );
+    } else if (m.n === 2) {
+      dimH(
+        ctx,
+        X(m.girderX[0]),
+        X(m.girderX[1]),
+        gBottom + 28,
+        lbl("Girder Spacing", m.hasCarriageway, `${fmt(m.labelSpacing, 2)} m`),
+        true,
+        gBottom,
+      );
+    }
+    dimH(
+      ctx,
+      X(0),
+      X(m.overall),
+      gBottom + 66,
+      lbl("Overall Bridge Width", m.hasCarriageway, `${fmt(m.overall, 2)} m`),
+      true,
+      gBottom,
+    );
 
-  ctx.fillStyle = CAD.ink;
-  ctx.font = CAD.font;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "bottom";
-  ctx.fillText(
-    lbl("Deck Thickness", m.hasCarriageway, `${Math.round(m.deckT * 1000)} mm`),
-    X((m.cw1[0] + m.cw1[1]) / 2),
-    Y(m.deckT) - 10,
-  );
+    ctx.fillStyle = CAD.ink;
+    ctx.font = CAD.font;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(
+      lbl(
+        "Deck Thickness",
+        m.hasCarriageway,
+        `${Math.round(m.deckT * 1000)} mm`,
+      ),
+      X((m.cw1[0] + m.cw1[1]) / 2),
+      Y(m.deckT) - 10,
+    );
+  }
+  
+
 
   if (hover && zones[hover.zone]?.id === hover.id)
     drawHoverLabel(ctx, zones[hover.zone]);
